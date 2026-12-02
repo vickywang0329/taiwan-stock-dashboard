@@ -88,7 +88,15 @@ Computes a fund-rotation score per industry from institutional net buying and pr
 
 These entry and exit rules exist only to evaluate signal quality; they are not trading recommendations.
 
-### 8. Bilingual Interface
+### 8. Market Volatility Page
+
+`pages/4_Market_Volatility.py` answers "how big a move should I expect tomorrow?" for 0050 (or any watchlist stock). It shows the next-day volatility forecast with ±1σ / ±2σ price ranges, the chance of a 1, 2 or 3σ drop under normal, Student t and filtered-historical assumptions, how fast elevated volatility should cool down, and a fat-tail check (how many 4σ days actually happened versus what a normal distribution predicts).
+
+The forecast is an EWMA (RiskMetrics, λ = 0.94) where each day's σ only uses data up to the day before, so there is no look-ahead. In a backtest on the TAIEX from 1998 to 2026, about 70% of days landed inside the ±1σ range and 94% inside ±2σ, close to the 68% / 95% a well-calibrated forecast should hit; a fixed long-run σ was too wide in calm years and too narrow in 2025–2026. The page forecasts the size of the move, not its direction.
+
+All the statistics come from my separate, unit-tested package [quant-toolkit](https://github.com/vickywang0329/quant-toolkit); the page itself only loads prices and draws.
+
+### 9. Bilingual Interface
 
 Full Traditional Chinese / English toggle across the entire app.
 
@@ -120,7 +128,8 @@ dashboard_project/
 ├── pages/                              # Streamlit multi-page app
 │   ├── 1_Individual_Stock.py           # Single-stock view (candlestick, indicators, flows)
 │   ├── 2_Sector_Heatmap.py             # Sector fund-rotation heatmap
-│   └── 3_Observation_Pool.py           # Watchlist overview
+│   ├── 3_Observation_Pool.py           # Watchlist overview
+│   └── 4_Market_Volatility.py          # Next-day volatility forecast and tail risk (uses quant-toolkit)
 │
 ├── fetch_taiwan50_to_raw.py            # Daily fetch: price, institutional flow, margin/short data
 ├── fetch_eps_to_raw.py                 # Fetch quarterly financials (EPS, gross profit, net income, equity)
@@ -148,6 +157,7 @@ dashboard_project/
 | Database | PostgreSQL (hosted on Supabase) |
 | Data source | [FinMind API](https://finmindtrade.com/) (price, institutional flow, financials) |
 | Data processing | pandas, numpy, SQLAlchemy |
+| Statistics | scipy, [quant-toolkit](https://github.com/vickywang0329/quant-toolkit) (EWMA volatility, fat-tail tests) |
 | Scheduling | GitHub Actions (daily update on trading days) |
 | Deployment | Streamlit Community Cloud |
 
@@ -177,7 +187,7 @@ A few design choices made for long-term stability on a free-tier hosted database
 
 ## Daily Automated Updates
 
-`.github/workflows/daily_update.yml` runs at 20:00 Taiwan time on weekdays (GitHub's scheduler can start it later than that) and executes four steps in order, writing the results back to Supabase:
+`.github/workflows/daily_update.yml` runs at 20:17 Taiwan time on weekdays, with a backup run at 09:13 the next morning. GitHub's scheduler is best-effort: in late 2026 runs started 8–13 hours late and one was skipped entirely, so the backup makes sure fresh data is in before the market opens. Both runs are safe to repeat (the fetch re-downloads a short window and paper trading ignores signals it has already recorded), and they are queued so two never write to the database at once. Each run executes four steps in order, writing the results back to Supabase:
 
 1. `fetch_taiwan50_to_raw.py`: fetch the latest prices, institutional flow and margin/short data
 2. `transform_to_staging.py`: clean the raw data and apply split adjustments
