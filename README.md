@@ -199,3 +199,7 @@ Once new data lands, the dashboard detects the newer data date and recomputes au
 7. **A strength screener, not a full trading system**: the system identifies strong, fundamentally sound stocks, but the dashboard does not provide entry prices, stop-losses, targets, position sizing, or exit rules, and the market-regime filter is a simple moving-average rule on a single benchmark. The paper-trading module does use fixed entry and exit rules, but only to measure signal quality in a forward test; they are not trading recommendations. Risk management remains the user's responsibility.
 
 **⚠️ This project is for technical demonstration and learning purposes only and does not constitute investment advice.**
+
+## License
+
+The code is released under the [MIT License](LICENSE). Market data pulled from FinMind / TWSE is not covered by this license and remains subject to its providers' terms.
