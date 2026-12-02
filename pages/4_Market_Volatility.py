@@ -36,8 +36,9 @@ TEXT = {
 
     "m_sigma": {"zh": "明日預估日波動 σ", "en": "Next-day volatility σ"},
     "m_sigma_delta": {"zh": "平均的 {x:.1f} 倍", "en": "{x:.1f}× the average"},
-    "m_range1": {"zh": "±1σ 區間（約 68%）", "en": "±1σ range (~68%)"},
-    "m_range2": {"zh": "±2σ 區間（約 95%）", "en": "±2σ range (~95%)"},
+    "m_close": {"zh": "{sid} 最新收盤價（元）", "en": "{sid} latest close (TWD)"},
+    "m_range1": {"zh": "明日 ±1σ 區間（約 68%，元）", "en": "Next-day ±1σ range (~68%, TWD)"},
+    "m_range2": {"zh": "明日 ±2σ 區間（約 95%，元）", "en": "Next-day ±2σ range (~95%, TWD)"},
     "m_regime": {"zh": "波動狀態", "en": "Volatility regime"},
     "regime_calm": {"zh": "平靜", "en": "Calm"},
     "regime_normal": {"zh": "正常", "en": "Normal"},
@@ -54,7 +55,7 @@ TEXT = {
 
     "down_title": {"zh": "明天下跌超過 1、2、3 個 σ 的機率", "en": "Chance tomorrow falls more than 1, 2 or 3 σ"},
     "col_k": {"zh": "下跌幅度", "en": "Drop"},
-    "col_level": {"zh": "價格會到", "en": "Price would reach"},
+    "col_level": {"zh": "{sid} 收盤價會到（元）", "en": "{sid} close would be (TWD)"},
     "col_normal": {"zh": "常態分配", "en": "Normal"},
     "col_t": {"zh": "t 分配", "en": "Student t"},
     "col_hist": {"zh": "歷史經驗", "en": "Historical"},
@@ -109,6 +110,11 @@ def load_closes(stock_id: str) -> pd.Series:
     return s[~s.index.duplicated(keep="last")].sort_index()
 
 
+def price_fmt(x: float) -> str:
+    # Stock prices need cents (0050 near 100), index-sized numbers don't.
+    return f"{x:,.0f}" if x >= 1000 else f"{x:,.2f}"
+
+
 def regime_label(ratio: float) -> str:
     if ratio < CALM:
         return t("regime_calm")
@@ -147,10 +153,11 @@ ratio = sigma / avg_sigma
 last = float(closes.iloc[-1])
 ranges = volatility.move_ranges(last, sigma)
 
-c1, c2, c3, c4 = st.columns([1, 1.5, 1.5, 1])
+c0, c1, c2, c3, c4 = st.columns([1, 1, 1.5, 1.5, 1])
+c0.metric(t("m_close", sid=stock_id), price_fmt(last))
 c1.metric(t("m_sigma"), f"{sigma:.2%}", t("m_sigma_delta", x=ratio), delta_color="off")
-c2.metric(t("m_range1"), f"{ranges.loc[1, 'down']:,.0f} – {ranges.loc[1, 'up']:,.0f}")
-c3.metric(t("m_range2"), f"{ranges.loc[2, 'down']:,.0f} – {ranges.loc[2, 'up']:,.0f}")
+c2.metric(t("m_range1"), f"{price_fmt(ranges.loc[1, 'down'])} – {price_fmt(ranges.loc[1, 'up'])}")
+c3.metric(t("m_range2"), f"{price_fmt(ranges.loc[2, 'down'])} – {price_fmt(ranges.loc[2, 'up'])}")
 c4.metric(t("m_regime"), regime_label(ratio), help=t("regime_help"))
 
 # --- volatility over time, with the days a constant-σ view would call 4-sigma events ---
@@ -172,7 +179,7 @@ with left:
     probs = volatility.downside_probabilities(sigma, ew["z"])
     table = pd.DataFrame({
         t("col_k"): [f"-{k}σ  ({probs.loc[k, 'move']:.1%})" for k in probs.index],
-        t("col_level"): [f"{last * np.exp(-k * sigma):,.1f}" for k in probs.index],
+        t("col_level", sid=stock_id): [price_fmt(last * np.exp(-k * sigma)) for k in probs.index],
         t("col_normal"): [f"{p:.2%}" for p in probs["normal"]],
         t("col_t"): [f"{p:.2%}" for p in probs["student_t"]],
         t("col_hist"): [f"{p:.2%}" for p in probs["historical"]],
