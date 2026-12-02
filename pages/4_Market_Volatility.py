@@ -20,7 +20,7 @@ from quant_toolkit import distribution, returns, volatility
 BENCHMARK = db.COLUMNS["benchmark_stock_id"]
 HISTORY_DAYS = 3000          # load everything the database has; it's one or a few stocks
 MIN_RETURNS = 120            # EWMA needs 60 days to warm up, plus enough days to say anything
-PRICE_LIMIT = 0.105          # a daily move beyond ~10% is a data problem, not a market move
+PRICE_LIMIT = 0.105          # simple daily move beyond the 10% limit (plus tick rounding) = data problem
 # Regime cut-offs on sigma / long-run sigma. These are my starting assumptions, not backtested.
 CALM, ELEVATED, EXTREME = 0.75, 1.5, 2.5
 
@@ -142,7 +142,8 @@ st.caption(t("data_updated", date=closes.index[-1].strftime("%Y/%m/%d"),
              start=closes.index[0].strftime("%Y/%m/%d"), n=len(closes)))
 
 # I'd rather show a loud warning than quietly fold a bad price into every number below.
-bad = r[r.abs() > PRICE_LIMIT]
+# Compare the simple % move, not the log return: a real 10% limit-down is ln(0.9) = -10.54% in log terms.
+bad = r[np.expm1(r).abs() > PRICE_LIMIT]
 if not bad.empty:
     st.error(t("data_warning", dates=", ".join(d.strftime("%Y/%m/%d") for d in bad.index)))
 
