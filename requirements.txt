@@ -6,3 +6,5 @@ sqlalchemy
 psycopg2-binary
 FinMind
 python-dotenv
+scipy
+quant-toolkit @ git+https://github.com/vickywang0329/quant-toolkit.git
